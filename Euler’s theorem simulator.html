@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Euler’s theorem simulator</title>
+<meta name="claude:search" content="A simulator for homogeneous functions and Euler’s theorem. Pick a function, move x, y and t, and compare both sides numerically and on a scaling graph.">
+<style>
+:root{color-scheme:light;--bg:#f3f6fb;--card:#fff;--ink:#17223b;--mute:#566380;--line:#cdd6e8;--a:#2448c7;--b:#c2410c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101729;--card:#19223a;--ink:#e8edf8;--mute:#a3afca;--line:#34415f;--a:#8aa5ff;--b:#ff9b66}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101729;--card:#19223a;--ink:#e8edf8;--mute:#a3afca;--line:#34415f;--a:#8aa5ff;--b:#ff9b66}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:1.2rem}
+h1{font:600 1.8rem Georgia,serif;margin:0 0 .3rem}p{color:var(--mute);margin:.3rem 0 1rem}
+select{width:100%;font:inherit;padding:.5rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+label{display:grid;grid-template-columns:2rem 1fr 3.5rem;gap:.6rem;margin:.7rem 0;align-items:center}
+input{accent-color:var(--a);width:100%}
+.w{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--card);font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left}
+canvas{width:100%;background:var(--card);border:1px solid var(--line);margin-top:1rem}
+</style></head><body><main>
+<h1>Euler’s theorem simulator</h1>
+<p>Choose a function, move the sliders and check that both sides agree.</p>
+<select id="f" aria-label="Function"></select>
+<label>x<input id="x" type="range" min="0.05" max="0.9" step="0.01" value="0.6"><output></output></label>
+<label>y<input id="y" type="range" min="0.05" max="0.9" step="0.01" value="0.3"><output></output></label>
+<label>t<input id="t" type="range" min="0.5" max="2" step="0.05" value="1.5"><output></output></label>
+<p id="info"></p>
+<div class="w"><table><thead><tr><th>Check</th><th>Left side</th><th>Right side</th></tr></thead><tbody id="r"></tbody></table></div>
+<canvas id="c" width="700" height="320" aria-label="Scaling graph"></canvas>
+<p>Solid line: z(tx, ty). Dots: tⁿ z(x, y). The dot on the line marks your t.</p>
+</main><script>
+const id=v=>v, one=()=>1;
+const F=[
+['u = x² + y² + 2xy',(x,y)=>(x+y)**2,2],
+['u = (x² + y²)/(x + y)',(x,y)=>(x*x+y*y)/(x+y),1],
+['u = (x² + y²)/√(x + y)',(x,y)=>(x*x+y*y)/Math.sqrt(x+y),1.5],
+['u = x/y + y/x',(x,y)=>x/y+y/x,0],
+['log u = (x³ + y³)/(3x + 4y)',(x,y)=>(x**3+y**3)/(3*x+4*y),2,Math.exp,Math.log,u=>1/u],
+['u = sin⁻¹[(x² + y²)/(x + y)]',(x,y)=>(x*x+y*y)/(x+y),1,Math.asin,Math.sin,Math.cos],
+['u = tan⁻¹[(x³ + y³)/(x − y)]',(x,y)=>(x**3+y**3)/(x-y),2,Math.atan,Math.tan,u=>1/Math.cos(u)**2],
+['u = sin⁻¹[(x + y)/(√x + √y)]',(x,y)=>(x+y)/(Math.sqrt(x)+Math.sqrt(y)),0.5,Math.asin,Math.sin,Math.cos]];
+const $=s=>document.getElementById(s);
+F.forEach((f,i)=>$('f').add(new Option(f[0],i)));
+const show=v=>(Math.abs(v)<5e-5?0:v).toFixed(4);
+function draw(){
+ const [,z,n,inv=id,g=id,dg=one]=F[$('f').value];
+ const x=+$('x').value,y=+$('y').value,t=+$('t').value;
+ ['x','y','t'].forEach(k=>$(k).nextElementSibling.value=(+$(k).value).toFixed(2));
+ const c=$('c'),k=c.getContext('2d');k.clearRect(0,0,700,320);
+ if($('f').value==6&&Math.abs(x-y)<.02){$('info').textContent='This function is undefined at x = y. Move x or y.';$('r').innerHTML='';return}
+ const u=(a,b)=>inv(z(a,b)),h=1e-4,u0=u(x,y);
+ const ux=(u(x+h,y)-u(x-h,y))/(2*h),uy=(u(x,y+h)-u(x,y-h))/(2*h);
+ const uxx=(u(x+h,y)-2*u0+u(x-h,y))/h**2,uyy=(u(x,y+h)-2*u0+u(x,y-h))/h**2;
+ const uxy=(u(x+h,y+h)-u(x+h,y-h)-u(x-h,y+h)+u(x-h,y-h))/(4*h*h);
+ const R=v=>n*g(v)/dg(v), dR=(R(u0+1e-5)-R(u0-1e-5))/2e-5;
+ $('info').textContent=`Degree n = ${n}. At this point u = ${show(u0)}.`;
+ $('r').innerHTML=[['Scaling: z(tx,ty) = tⁿ z',z(t*x,t*y),t**n*z(x,y)],
+ ['Euler: x uₓ + y uᵧ = F(u)',x*ux+y*uy,R(u0)],
+ ['Second order: x²uₓₓ + 2xy uₓᵧ + y²uᵧᵧ = F(F′ − 1)',x*x*uxx+2*x*y*uxy+y*y*uyy,R(u0)*(dR-1)]]
+ .map(r=>`<tr><td>${r[0]}</td><td>${show(r[1])}</td><td>${show(r[2])}</td></tr>`).join('');
+ const pts=[];for(let s=.5;s<=2.001;s+=.05)pts.push([s,z(s*x,s*y)]);
+ const v=pts.map(p=>p[1]),lo=Math.min(0,...v),hi=Math.max(0,...v),span=hi-lo||1;
+ const X=s=>50+(s-.5)/1.5*630,Y=a=>290-(a-lo)/span*260,css=getComputedStyle(document.documentElement);
+ const col=a=>css.getPropertyValue(a);
+ k.font='16px system-ui';k.fillStyle=col('--mute');
+ [.5,1,1.5,2].forEach(s=>k.fillText('t='+s,X(s)-20,312));k.fillText(hi.toFixed(2),4,30);k.fillText(lo.toFixed(2),4,290);
+ k.strokeStyle=col('--a');k.lineWidth=3;k.beginPath();pts.forEach((p,i)=>k[i?'lineTo':'moveTo'](X(p[0]),Y(p[1])));k.stroke();
+ const dot=(s,r)=>{k.beginPath();k.arc(X(s),Y(s**n*z(x,y)),r,0,7);k.fill()};
+ k.fillStyle=col('--b');for(let s=.5;s<=2.001;s+=.15)dot(s,4);dot(t,8);
+}
+document.addEventListener('input',draw);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true});
+draw();
+</script></body></html>
